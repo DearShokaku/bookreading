@@ -104,46 +104,44 @@ const headingCollectorPlugin = (md) => {
   };
 };
 
-const createPurifyConfig = () => {
-  return {
-    ALLOWED_TAGS: [
-      'a', 'abbr', 'acronym', 'address', 'area', 'article',
-      'aside', 'audio', 'b', 'bdi', 'bdo', 'big', 'blockquote',
-      'br', 'canvas', 'caption', 'center', 'cite', 'code',
-      'col', 'colgroup', 'data', 'datalist', 'dd', 'del',
-      'details', 'dfn', 'dialog', 'div', 'dl', 'dt', 'em',
-      'figcaption', 'figure', 'footer', 'h1', 'h2', 'h3',
-      'h4', 'h5', 'h6', 'header', 'hgroup', 'hr', 'i',
-      'img', 'input', 'ins', 'kbd', 'label', 'legend', 'li',
-      'main', 'map', 'mark', 'menu', 'meter', 'nav', 'ol',
-      'optgroup', 'option', 'output', 'p', 'picture', 'pre',
-      'progress', 'q', 'rp', 'rt', 'ruby', 's', 'samp',
-      'section', 'select', 'small', 'source', 'span', 'strike',
-      'strong', 'sub', 'summary', 'sup', 'table', 'tbody',
-      'td', 'template', 'textarea', 'tfoot', 'th', 'thead',
-      'time', 'tr', 'track', 'tt', 'u', 'ul', 'var', 'video',
-      'wbr'
-    ],
-    ALLOWED_ATTR: [
-      'id', 'class', 'href', 'src', 'alt', 'title',
-      'type', 'name', 'value', 'checked', 'disabled',
-      'selected', 'data-target', 'lang', 'dir',
-      'width', 'height', 'controls', 'preload',
-      'poster', 'autoplay', 'loop', 'muted',
-      'start', 'end', 'colspan', 'rowspan',
-      'scope', 'headers', 'datetime'
-    ],
-    ALLOW_DATA_ATTR: true,
-    FORBID_TAGS: ['script', 'style', 'iframe', 'form', 'button'],
-    FORBID_ATTR: ['onerror', 'onload', 'onclick', 'onmouseover', 'onfocus', 'style'],
-    ALLOW_UNKNOWN_PROTOCOLS: false,
-    ALLOWED_URI_REGEXP: /^(?:(?:(?:f|ht)tps?|mailto|tel|callto|cid|xmpp|#):|[^a-z]|[a-z+.\-]+(?:[^a-z+.\-:]|$))/i,
-    ADD_TAGS: ['mark'],
-    ADD_ATTR: ['data-target']
-  };
-};
+const PURIFY_CONFIG = Object.freeze({
+  ALLOWED_TAGS: [
+    'a', 'abbr', 'acronym', 'address', 'area', 'article',
+    'aside', 'audio', 'b', 'bdi', 'bdo', 'big', 'blockquote',
+    'br', 'canvas', 'caption', 'center', 'cite', 'code',
+    'col', 'colgroup', 'data', 'datalist', 'dd', 'del',
+    'details', 'dfn', 'dialog', 'div', 'dl', 'dt', 'em',
+    'figcaption', 'figure', 'footer', 'h1', 'h2', 'h3',
+    'h4', 'h5', 'h6', 'header', 'hgroup', 'hr', 'i',
+    'img', 'input', 'ins', 'kbd', 'label', 'legend', 'li',
+    'main', 'map', 'mark', 'menu', 'meter', 'nav', 'ol',
+    'optgroup', 'option', 'output', 'p', 'picture', 'pre',
+    'progress', 'q', 'rp', 'rt', 'ruby', 's', 'samp',
+    'section', 'select', 'small', 'source', 'span', 'strike',
+    'strong', 'sub', 'summary', 'sup', 'table', 'tbody',
+    'td', 'template', 'textarea', 'tfoot', 'th', 'thead',
+    'time', 'tr', 'track', 'tt', 'u', 'ul', 'var', 'video',
+    'wbr'
+  ],
+  ALLOWED_ATTR: [
+    'id', 'class', 'href', 'src', 'alt', 'title',
+    'type', 'name', 'value', 'checked', 'disabled',
+    'selected', 'data-target', 'lang', 'dir',
+    'width', 'height', 'controls', 'preload',
+    'poster', 'autoplay', 'loop', 'muted',
+    'start', 'end', 'colspan', 'rowspan',
+    'scope', 'headers', 'datetime'
+  ],
+  ALLOW_DATA_ATTR: true,
+  FORBID_TAGS: ['script', 'style', 'iframe', 'form', 'button'],
+  FORBID_ATTR: ['onerror', 'onload', 'onclick', 'onmouseover', 'onfocus', 'style'],
+  ALLOW_UNKNOWN_PROTOCOLS: false,
+  ALLOWED_URI_REGEXP: /^(?:(?:(?:f|ht)tps?|mailto|tel|callto|cid|xmpp|#):|[^a-z]|[a-z+.\-]+(?:[^a-z+.\-:]|$))/i,
+  ADD_TAGS: ['mark'],
+  ADD_ATTR: ['data-target']
+});
 
-export const createMarkdownParser = () => {
+const createMarkdownParser = () => {
   const md = new MarkdownIt({
     html: true,
     linkify: true,
@@ -183,14 +181,12 @@ export const createMarkdownParser = () => {
   return md;
 };
 
+const markdownParser = createMarkdownParser();
+
 export const parseMarkdown = (content, env = {}) => {
-  const md = createMarkdownParser();
   env.headings = env.headings || [];
-  const rawHtml = md.render(content, env);
-  
-  const purifyConfig = createPurifyConfig();
-  const sanitizedHtml = DOMPurify.sanitize(rawHtml, purifyConfig);
-  
+  const rawHtml = markdownParser.render(content, env);
+  const sanitizedHtml = DOMPurify.sanitize(rawHtml, PURIFY_CONFIG);
   return { html: sanitizedHtml, headings: env.headings };
 };
 
