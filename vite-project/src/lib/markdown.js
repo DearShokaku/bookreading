@@ -2,12 +2,15 @@ import MarkdownIt from 'markdown-it';
 import markdownItAnchor from 'markdown-it-anchor';
 import markdownItTocDoneRight from 'markdown-it-toc-done-right';
 import hljs from 'highlight.js';
+import DOMPurify from 'dompurify';
+
+const escapeHtml = (text) => {
+  const div = document.createElement('div');
+  div.textContent = text;
+  return div.innerHTML;
+};
 
 const bidirectionalLinkPlugin = (md) => {
-  const defaultRender = md.renderer.rules.link_open || function(tokens, idx, options, env, self) {
-    return self.renderToken(tokens, idx, options);
-  };
-
   md.inline.ruler.before('link', 'bidirectional_link', (state, silent) => {
     const start = state.pos;
     const max = state.posMax;
@@ -31,12 +34,13 @@ const bidirectionalLinkPlugin = (md) => {
 
   md.renderer.rules.bidirectional_link = (tokens, idx, options, env) => {
     const content = tokens[idx].content;
+    const escapedContent = escapeHtml(content);
     const isBacklink = env && env.backlinks && env.backlinks.includes(content);
     
     return `<a href="#/note/${encodeURIComponent(content)}" 
                class="bidirectional-link ${isBacklink ? 'backlink' : ''}"
-               data-target="${content}">
-               [[${content}]]
+               data-target="${escapedContent}">
+               [[${escapedContent}]]
              </a>`;
   };
 };
@@ -65,7 +69,8 @@ const textHighlightPlugin = (md) => {
 
   md.renderer.rules.highlight = (tokens, idx) => {
     const content = tokens[idx].content;
-    return `<mark class="text-highlight">${content}</mark>`;
+    const escapedContent = escapeHtml(content);
+    return `<mark class="text-highlight">${escapedContent}</mark>`;
   };
 };
 
@@ -99,6 +104,45 @@ const headingCollectorPlugin = (md) => {
   };
 };
 
+const createPurifyConfig = () => {
+  return {
+    ALLOWED_TAGS: [
+      'a', 'abbr', 'acronym', 'address', 'area', 'article',
+      'aside', 'audio', 'b', 'bdi', 'bdo', 'big', 'blockquote',
+      'br', 'canvas', 'caption', 'center', 'cite', 'code',
+      'col', 'colgroup', 'data', 'datalist', 'dd', 'del',
+      'details', 'dfn', 'dialog', 'div', 'dl', 'dt', 'em',
+      'figcaption', 'figure', 'footer', 'h1', 'h2', 'h3',
+      'h4', 'h5', 'h6', 'header', 'hgroup', 'hr', 'i',
+      'img', 'input', 'ins', 'kbd', 'label', 'legend', 'li',
+      'main', 'map', 'mark', 'menu', 'meter', 'nav', 'ol',
+      'optgroup', 'option', 'output', 'p', 'picture', 'pre',
+      'progress', 'q', 'rp', 'rt', 'ruby', 's', 'samp',
+      'section', 'select', 'small', 'source', 'span', 'strike',
+      'strong', 'sub', 'summary', 'sup', 'table', 'tbody',
+      'td', 'template', 'textarea', 'tfoot', 'th', 'thead',
+      'time', 'tr', 'track', 'tt', 'u', 'ul', 'var', 'video',
+      'wbr'
+    ],
+    ALLOWED_ATTR: [
+      'id', 'class', 'href', 'src', 'alt', 'title',
+      'type', 'name', 'value', 'checked', 'disabled',
+      'selected', 'data-target', 'lang', 'dir',
+      'width', 'height', 'controls', 'preload',
+      'poster', 'autoplay', 'loop', 'muted',
+      'start', 'end', 'colspan', 'rowspan',
+      'scope', 'headers', 'datetime'
+    ],
+    ALLOW_DATA_ATTR: true,
+    FORBID_TAGS: ['script', 'style', 'iframe', 'form', 'button'],
+    FORBID_ATTR: ['onerror', 'onload', 'onclick', 'onmouseover', 'onfocus', 'style'],
+    ALLOW_UNKNOWN_PROTOCOLS: false,
+    ALLOWED_URI_REGEXP: /^(?:(?:(?:f|ht)tps?|mailto|tel|callto|cid|xmpp|#):|[^a-z]|[a-z+.\-]+(?:[^a-z+.\-:]|$))/i,
+    ADD_TAGS: ['mark'],
+    ADD_ATTR: ['data-target']
+  };
+};
+
 export const createMarkdownParser = () => {
   const md = new MarkdownIt({
     html: true,
@@ -107,9 +151,11 @@ export const createMarkdownParser = () => {
     highlight: function (str, lang) {
       if (lang && hljs.getLanguage(lang)) {
         try {
-          return '<pre class="hljs"><code>' +
-                 hljs.highlight(str, { language: lang, ignoreIllegals: true }).value +
-                 '</code></pre>';
+          const highlighted = hljs.highlight(str, { 
+            language: lang, 
+            ignoreIllegals: true 
+          }).value;
+          return '<pre class="hljs"><code>' + highlighted + '</code></pre>';
         } catch (__) {}
       }
 
@@ -140,8 +186,12 @@ export const createMarkdownParser = () => {
 export const parseMarkdown = (content, env = {}) => {
   const md = createMarkdownParser();
   env.headings = env.headings || [];
-  const html = md.render(content, env);
-  return { html, headings: env.headings };
+  const rawHtml = md.render(content, env);
+  
+  const purifyConfig = createPurifyConfig();
+  const sanitizedHtml = DOMPurify.sanitize(rawHtml, purifyConfig);
+  
+  return { html: sanitizedHtml, headings: env.headings };
 };
 
 export const extractBidirectionalLinks = (content) => {

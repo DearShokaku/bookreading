@@ -24,20 +24,34 @@ const props = defineProps({
   }
 });
 
-const emit = defineEmits(['navigate-to-note']);
+const emit = defineEmits(['navigate-to-note', 'headings-changed']);
 
 const contentRef = ref(null);
 const headings = ref([]);
+const cachedHtml = ref('');
 
-const renderedHtml = computed(() => {
+const parseAndUpdate = () => {
   const env = { 
     backlinks: props.backlinks,
     headings: []
   };
   const result = parseMarkdown(props.content, env);
+  cachedHtml.value = result.html;
   headings.value = env.headings;
-  return result.html;
+  emit('headings-changed', env.headings);
+};
+
+const renderedHtml = computed(() => {
+  return cachedHtml.value;
 });
+
+watch(
+  () => [props.content, props.backlinks],
+  () => {
+    parseAndUpdate();
+  },
+  { immediate: true, deep: true }
+);
 
 const handleLinkClick = (event) => {
   const target = event.target.closest('a');
@@ -50,10 +64,6 @@ const handleLinkClick = (event) => {
     }
   }
 };
-
-watch(headings, (newHeadings) => {
-  emit('headings-changed', newHeadings);
-}, { immediate: true });
 
 defineExpose({
   headings
